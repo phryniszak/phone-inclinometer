@@ -37,6 +37,17 @@ export function inPlane(q, mounting = 'side') {
   return mounting === 'side' ? Math.hypot(ux, uy) : Math.hypot(uy, uz)
 }
 
+/**
+ * Slope of the phone's edges against the horizontal, -90 to 90 degrees.
+ * pitch: long edge, positive = top raised; roll: short edge, positive = right
+ * side raised. Both stay steady in every position, also with the phone upright.
+ * `ups` are upVector results; their mean is used.
+ */
+export function rollPitch(ups) {
+  const [x, y, z] = [0, 1, 2].map(i => ups.reduce((sum, u) => sum + u[i], 0))
+  return {roll: Math.atan2(x, Math.hypot(y, z)) * DEG, pitch: Math.atan2(y, Math.hypot(x, z)) * DEG}
+}
+
 /** Joint angle from the raw angle; sign is +1 or -1. */
 export const jointAngle = (raw, {sign = 1, offset = 0} = {}) => wrap(sign * raw + offset)
 

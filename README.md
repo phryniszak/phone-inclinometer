@@ -54,8 +54,10 @@ the link's axis makes no difference.
 read as a value you know, e.g. 90 at a reference position. Give each phone a
 **name** when you use more than one.
 
-The page on the phone shows an angle for its own screen only: Side while it is
-upright, Face while it lies flat, without direction or set angle.
+The page on the phone shows the slope of the phone's edges, for its own screen
+only: **pitch** for the long edge (positive = top raised) and **roll** for the
+short edge (positive = right side raised), each from -90 to 90 degrees. With the
+other one near 0, pitch equals the Face angle.
 
 ## CSV columns
 

@@ -7,7 +7,10 @@
 <style>
   :root { color-scheme: dark; font-family: system-ui, sans-serif }
   body { margin: 0 auto; max-width: 40rem; padding: 1rem; background: #111; color: #eee; text-align: center }
-  #angle { font-size: min(24vw, 12rem); font-variant-numeric: tabular-nums; margin: 1rem 0 0 }
+  #angles { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2rem; margin: 1rem 0 }
+  #angles div { flex: 1 1 16rem; color: #bbb; font-size: 1.2rem }
+  #angles b { display: block; font-size: min(22vw, 7rem); line-height: 1.1; font-weight: 400; color: #eee; font-variant-numeric: tabular-nums }
+  #angles small { color: #999 }
   button { font: inherit; border-radius: .5rem; border: 1px solid #555; background: #222; color: #eee; padding: .6rem 1rem }
   #start { font-size: 1.3rem; padding: .8rem 2.5rem; margin: 1rem; background: #257de0; border-color: #257de0; color: #fff }
   #code { font: 600 min(7vw, 2.5rem) ui-monospace, monospace; user-select: all }
@@ -15,7 +18,10 @@
   #error { color: #ff8a80; min-height: 1.3em; margin: .6rem 0 }
   #renew { margin-top: 1.5rem }
 </style>
-<div id="angle">–</div>
+<div id="angles">
+  <div>Pitch<b id="pitch">–</b><small>long edge, + top up</small></div>
+  <div>Roll<b id="roll">–</b><small>short edge, + right side up</small></div>
+</div>
 <div class="row" id="info">waiting for the sensor</div>
 <button id="start" hidden>Try again</button>
 <div class="row">Code for the PC</div>
@@ -25,7 +31,7 @@
 <div id="error"></div>
 <button id="renew">New code</button>
 <!-- scripts -->
-<script type="importmap">{"imports":{"./js/angle.js":"./js/angle.js?v=9301a63b09","./js/code.js":"./js/code.js?v=435e3241ea","./vendor/trystero.js":"./vendor/trystero.js?v=b37755dd06"}}</script>
-<script type="module" src="./js/app.js?v=a6bf8614da"></script>
+<script type="importmap">{"imports":{"./js/angle.js":"./js/angle.js?v=cbbc3e62d7","./js/code.js":"./js/code.js?v=435e3241ea","./vendor/trystero.js":"./vendor/trystero.js?v=b37755dd06"}}</script>
+<script type="module" src="./js/app.js?v=01db10f2f2"></script>
 <!-- end -->
 </html>

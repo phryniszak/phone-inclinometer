@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {rawAngle, inPlane, jointAngle, offsetFor, wrap} from '../docs/js/angle.js'
+import {rawAngle, inPlane, jointAngle, offsetFor, rollPitch, upVector, wrap} from '../docs/js/angle.js'
 
 const D = Math.PI / 180
 const mul = ([ax, ay, az, aw], [bx, by, bz, bw]) => [
@@ -48,6 +48,21 @@ for (const [mounting, pose] of Object.entries({side, face})) {
 
 test('a phone lying flat is reported as unusable for side mounting', () => {
   assert.ok(inPlane(face(0, 30), 'side') < 1e-9)
+})
+
+test('roll and pitch are the slopes of the edges, at any heading', () => {
+  const near = (q, roll, pitch) => {
+    const r = rollPitch([upVector(q)])
+    assert.ok(Math.abs(r.roll - roll) < 1e-6 && Math.abs(r.pitch - pitch) < 1e-6, `${JSON.stringify(r)}, not ${roll}, ${pitch}`)
+  }
+  for (let h = 0; h < 360; h += 50) {
+    near(face(0, h), 0, 0)
+    near(face(30, h), 0, 30)
+    near(mul(rot('z', h), rot('y', -20)), 20, 0)   // right side raised
+    near(side(0, h), 0, 90)
+    near(side(10, h), 10, 80)
+    near(side(-90, h), -90, 0)
+  }
 })
 
 test('direction and offset', () => {

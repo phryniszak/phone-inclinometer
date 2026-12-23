@@ -1,5 +1,5 @@
 import {joinRoom} from '../vendor/trystero.js'
-import {inPlane, meanAngle, rawAngle} from './angle.js'
+import {rollPitch, upVector} from './angle.js'
 import {APP_ID, newCode, parseCode} from './code.js'
 
 const $ = id => document.getElementById(id)
@@ -66,15 +66,15 @@ function onReading(sensor) {
   if (receivers.size) samples.send(sample, {target: [...receivers]}).catch(e => fail(String(e)))
 }
 
-// The display is for this screen only: clock-hand angle of an upright phone,
-// tilt of one that lies flat.
-let mounting = 'side'
+// The display is for this screen only.
+const show = (id, angle) => { $(id).textContent = angle.toFixed(1).replace(/^-(0\.0)$/, '$1').replace('-', '−') + '°' }
 setInterval(() => {
   if (!recent.length) return
-  mounting = inPlane(recent.at(-1).v, 'side') > 0.5 ? 'side' : 'face'
-  $('angle').textContent = meanAngle(recent.map(s => rawAngle(s.v, mounting))).toFixed(1) + '°'
+  const {roll, pitch} = rollPitch(recent.map(s => upVector(s.v)))
+  show('roll', roll)
+  show('pitch', pitch)
 }, 100)
-setInterval(() => { if (seq) $('info').textContent = `${mounting === 'side' ? 'upright' : 'lying flat'}, ${count} samples/s`; count = 0 }, 1000)
+setInterval(() => { if (seq) $('info').textContent = `${count} samples/s`; count = 0 }, 1000)
 
 // Chrome may refuse, e.g. in battery saver mode, or while the page is hidden.
 async function keepScreenOn() {
