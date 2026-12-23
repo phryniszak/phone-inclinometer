@@ -9,7 +9,7 @@ const upright = angle => {
   const h = angle * Math.PI / 360, c = Math.SQRT1_2
   return [c * Math.cos(h), -c * Math.sin(h), c * Math.sin(h), c * Math.cos(h)]
 }
-const sample = (n, ms, angle = 10) => ({n, t: PC + ms + AHEAD, v: upright(angle)})
+const sample = (n, ms, angle = 10) => ({n, t: PC + ms + AHEAD, s: PC + ms + AHEAD + 3, v: upright(angle)})
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`)
 
 function phone(settings) {
@@ -34,6 +34,32 @@ test('the quickest clock reading wins over slow, lopsided ones', () => {
   p.addClock(PC, PC + 2 + AHEAD, PC + 4)
   p.addClock(PC, PC + 5 + AHEAD, PC + 100)
   assert.equal(p.offset, AHEAD)
+})
+
+test('a sensor clock that ran on while the phone slept is corrected', () => {
+  const {p, rows} = phone(), SLEPT = 5e9
+  p.addClock(PC, PC + AHEAD, PC)
+  for (let i = 0; i < 100; i++) {
+    const s = sample(i, i * 17), lag = 3 + i % 5   // the page reads each stamp 3 to 7 ms later
+    p.addSample({...s, t: s.t + SLEPT, s: s.t + lag}, PC + i * 17 + 10)
+  }
+  for (const [i, r] of rows.entries()) near(r.time * 1000 - PC, i * 17 + 3)
+})
+
+test('after a pause the clocks are matched afresh', () => {
+  const {p, rows} = phone()
+  p.addClock(PC, PC + AHEAD, PC)
+  p.addSample(sample(0, 0), PC + 5)
+  // The phone sleeps 60 s: its page clock stops, the sensor's runs on.
+  const late = n => { const s = sample(n, 60000 + n * 17); return {...s, s: s.s - 60000} }
+  p.addSample(late(1), PC + 60022)
+  assert.equal(rows.length, 1)
+  p.addClock(PC + 59000, PC + AHEAD + 20, PC + 60030)   // held up by the sleep: not used
+  assert.equal(rows.length, 1)
+  p.addClock(PC + 60040, PC + AHEAD + 41, PC + 60042)
+  p.addSample(late(2), PC + 60045)
+  assert.deepEqual(rows.map(r => r.gap), [false, true, false])
+  near(rows[2].time * 1000 - PC, 60000 + 34 + 3)
 })
 
 test('gaps: pauses, missing numbers and reconnects', () => {

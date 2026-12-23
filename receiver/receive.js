@@ -110,7 +110,9 @@ const phones = links.map(link => {
         const phoneTime = await clock.request(null, {target, timeoutMs: 2000})
         if (peer === target) phone.addClock(asked, phoneTime, Date.now())
       } catch { /* the phone is busy or gone; try again */ }
-      await new Promise(r => setTimeout(r, i < 10 ? 50 : 2000))
+      // Every 2 s; at once when samples are waiting for it.
+      const pause = i < 10 ? 50 : 2000
+      for (let ms = 0; ms < pause && (ms === 0 || phone.offset !== null); ms += 50) await new Promise(r => setTimeout(r, 50))
     }
   }
 
@@ -121,6 +123,7 @@ const phones = links.map(link => {
   // A phone answers "hello" with a description of what it sends.
   room.makeAction('source').onMessage((source, {peerId}) => {
     if (source?.sensor !== 'RelativeOrientationSensor') return say(`sends ${source?.sensor}, which this receiver can't read`)
+    if (source.format !== 2) return say('the page on the phone is out of date. Reload it.')
     peer = peerId
     phone.reconnect()
     say(`connected; ${describe(phone.settings)}`)

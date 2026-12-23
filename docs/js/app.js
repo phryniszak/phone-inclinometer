@@ -9,7 +9,7 @@ const now = () => performance.timeOrigin + performance.now()
 
 // What is sent: the sensor's own values, not interpreted. Receivers get this
 // description first, and each decides for itself what the values mean.
-const SOURCE = {sensor: 'RelativeOrientationSensor', values: ['qx', 'qy', 'qz', 'qw'], frequency: 60}
+const SOURCE = {format: 2, sensor: 'RelativeOrientationSensor', values: ['qx', 'qy', 'qz', 'qw'], frequency: 60}
 
 // ---- connection: this phone's code names the room, any number of receivers join it ----
 let link = parseCode(localStorage.code)
@@ -60,7 +60,9 @@ function onReading(sensor) {
   recent.push({t, v})
   while (recent[0].t < t - 500) recent.shift()
   count++
-  const sample = {n: seq++, t, v}
+  // Two times: the sensor's stamp and this page's clock. On Android they are
+  // different clocks, only the sensor's runs on while the phone sleeps.
+  const sample = {n: seq++, t, s: now(), v}
   if (receivers.size) samples.send(sample, {target: [...receivers]}).catch(e => fail(String(e)))
 }
 

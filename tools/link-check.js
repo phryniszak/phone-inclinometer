@@ -10,6 +10,7 @@ import {joinRoom} from 'trystero'
 import {RTCPeerConnection} from 'werift'
 import {APP_ID, newCode, parseCode} from '../docs/js/code.js'
 
+const SLEPT = 5e9   // ms the phone has slept: its sensor clock is that far ahead
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
 // The angle is a function of true time, so that the log can be checked against it.
@@ -23,12 +24,12 @@ function simulatePhone(code, ahead) {
   const samples = room.makeAction('sample'), source = room.makeAction('source')
   room.makeAction('clock', {kind: 'request'}).onRequest(now)
   room.makeAction('hello').onMessage((_, {peerId}) => {
-    source.send({sensor: 'RelativeOrientationSensor'}, {target: peerId})
+    source.send({format: 2, sensor: 'RelativeOrientationSensor'}, {target: peerId})
     let n = 0
     setInterval(() => {
       const h = angleAt(Date.now() / 1000) * Math.PI / 360, c = Math.SQRT1_2   // upright phone
       const v = [c * Math.cos(h), -c * Math.sin(h), c * Math.sin(h), c * Math.cos(h)]
-      samples.send({n: n++, t: now(), v}, {target: peerId}).catch(() => {})
+      samples.send({n: n++, t: now() + SLEPT, s: now(), v}, {target: peerId}).catch(() => {})
     }, 16)
   })
 }

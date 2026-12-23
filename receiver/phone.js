@@ -4,6 +4,7 @@
 import {inPlane, jointAngle, meanAngle, offsetFor, rawAngle, wrap} from '../docs/js/angle.js'
 
 const GAP_MS = 100      // longest time between two samples that isn't a gap
+const PAUSE_MS = 1000   // after a longer silence the phone may have slept
 const CLOCK_KEPT = 30   // clock readings considered, about a minute's worth
 
 export const DEFAULTS = {name: '', mounting: 'side', sign: 1, offset: 0}
@@ -45,10 +46,17 @@ export class Phone {
 
   /** A new connection may be another page load: numbering and clock start afresh. */
   reconnect() {
+    this.waiting = []
+    this.lastArrived = undefined
+    this.lastN = null
+    this.forgetClocks()
+  }
+
+  /** Until the next clock exchange, samples wait. */
+  forgetClocks() {
     this.clock = []
     this.offset = null
-    this.waiting = []
-    this.lastN = null
+    this.stampLag = Infinity
   }
 
   /**
@@ -59,14 +67,26 @@ export class Phone {
   addClock(asked, phoneTime, answered) {
     this.clock.push({took: answered - asked, offset: phoneTime - (asked + answered) / 2})
     if (this.clock.length > CLOCK_KEPT) this.clock.shift()
+    // A slow first exchange may have been held up by a sleeping phone.
+    if (this.offset === null && answered - asked > 200 && this.clock.length < 5) return
     this.offset = this.clock.reduce((a, b) => (b.took <= a.took ? b : a)).offset
     for (const [sample, arrived] of this.waiting.splice(0)) this.addSample(sample, arrived)
   }
 
-  /** sample: {n, t, v} as the phone sends it; arrived: PC time in ms. */
+  /**
+   * sample: {n, t, s, v} as the phone sends it: number, the sensor's time stamp,
+   * the page's clock on reading it, sensor values. arrived: PC time in ms.
+   */
   addSample(sample, arrived) {
+    if (arrived - this.lastArrived > PAUSE_MS) this.forgetClocks()
+    this.lastArrived = Math.max(arrived, this.lastArrived ?? 0)
+    this.stampLag = Math.min(this.stampLag, sample.s - sample.t)
     if (this.offset === null) { this.waiting.push([sample, arrived]); return }
-    const ms = sample.t - this.offset
+    // The sensor's stamp comes from the page's own clock if the page reads it a
+    // moment later. Otherwise it is off by the time the phone has slept, and the
+    // quickest reading so far tells by how much.
+    const sameClock = this.stampLag >= 0 && this.stampLag < 100
+    const ms = sample.t + (sameClock ? 0 : this.stampLag) - this.offset
     const gap = this.lastMs !== undefined
       && (ms - this.lastMs > GAP_MS || (this.lastN !== null && sample.n !== this.lastN + 1))
     if (gap) this.gaps++

@@ -74,7 +74,10 @@ One row per sample as the phone measured it, not averaged.
 so a log made with wrong settings can be corrected afterwards.
 
 The receiver keeps asking the phone for its clock and converts its time stamps
-to PC time, so a log can be lined up with others made on the same PC.
+to PC time, so a log can be lined up with others made on the same PC. Android's
+sensor clock runs on while the phone sleeps and the page's clock doesn't; the
+receiver finds the difference from the samples themselves, which makes `time`
+late by the shortest time a sample takes from sensor to page.
 
 ## Limits
 
@@ -102,8 +105,8 @@ Messages (Trystero actions):
 | Action | Direction | Content |
 |---|---|---|
 | `hello` | receiver to phone | `{role: 'receiver'}`, asks for samples |
-| `source` | phone to receiver | `{sensor, values, frequency}`, says what the samples are |
-| `sample` | phone to receiver | `{n, t, v}`: number, phone time in ms, sensor values |
+| `source` | phone to receiver | `{format, sensor, values, frequency}`, says what the samples are |
+| `sample` | phone to receiver | `{n, t, s, v}`: number, the sensor's time stamp, the page's clock on reading it (both ms), sensor values |
 | `clock` | receiver to phone | request; the answer is the phone's time in ms |
 
 ## Development
