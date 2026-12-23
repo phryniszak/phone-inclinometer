@@ -1,31 +1,44 @@
 import {joinRoom} from '../vendor/trystero.js'
 import {rawAngle} from './angle.js'
+import {APP_ID, newCode, parseCode} from './code.js'
 
-const APP_ID = 'phryniszak/phone-inclinometer'
 const $ = id => document.getElementById(id)
 const fail = text => { $('error').textContent = text }
 
-// ---- connection: the link's # part holds "<room>.<password>" ----
-const [roomId, password] = location.hash.slice(1).split('.')
-let samples = null
+// ---- connection: this phone's code names the room, any number of receivers join it ----
+let link = parseCode(localStorage.code)
+if (!link) link = parseCode(localStorage.code = newCode())
+$('code').textContent = link.code
+
 const receivers = new Set()
-
-function showLink() {
-  $('link').textContent = !roomId ? 'none (scan its QR code)'
-    : receivers.size ? 'connected' : 'searching…'
-}
-
-if (roomId && password) {
-  const room = joinRoom({appId: APP_ID, password, identity: 'none'}, roomId)
-  samples = room.makeAction('sample')
-  const hello = room.makeAction('hello')
-  hello.onMessage((data, {peerId}) => {
-    if (data?.role === 'receiver') { receivers.add(peerId); showLink() }
-  })
-  room.onPeerLeave(({peerId}) => { receivers.delete(peerId); showLink() })
-  room.onError(e => fail(`Connection: ${e.code ?? ''} ${e.message ?? e}`))
+const showLink = () => {
+  $('link').textContent = receivers.size === 0 ? 'no receiver connected'
+    : receivers.size === 1 ? '1 receiver connected' : `${receivers.size} receivers connected`
 }
 showLink()
+
+const room = joinRoom({appId: APP_ID, password: link.password, identity: 'none'}, link.room)
+const samples = room.makeAction('sample')
+// Receivers say hello, so that other phones or tabs in the room get no samples.
+room.makeAction('hello').onMessage((data, {peerId}) => {
+  if (data?.role !== 'receiver') return
+  receivers.add(peerId)
+  fail('')
+  showLink()
+})
+room.onPeerLeave(({peerId}) => { receivers.delete(peerId); showLink() })
+const reasons = {
+  'peer-connect-failed': 'A receiver was found, but there is no direct connection to it. Are phone and PC on the same Wi-Fi?',
+  'decrypt-failed': 'A receiver tried to connect with a wrong code.'
+}
+room.onError(e => fail(reasons[e.code] ?? `Connection: ${e.code ?? ''} ${e.message ?? e}`))
+
+$('renew').onclick = async () => {
+  if (!confirm('Make a new code? Receivers using the present one lose the connection.')) return
+  localStorage.code = newCode()
+  await room.leave()
+  location.reload()
+}
 
 // ---- sensor ----
 let seq = 0, count = 0

@@ -1,48 +1,55 @@
 import {existsSync, readFileSync, writeFileSync} from 'node:fs'
-import {randomBytes} from 'node:crypto'
 import {joinRoom} from 'trystero'
 import {RTCPeerConnection} from 'werift'
-import qrcode from 'qrcode-generator'
 import {rawAngle} from '../docs/js/angle.js'
+import {APP_ID, parseCode} from '../docs/js/code.js'
 
-const APP_ID = 'phryniszak/phone-inclinometer'
-const PAGE = process.env.PAGE ?? 'https://phryniszak.github.io/phone-inclinometer/'
-const ROOM_FILE = new URL('../.room.json', import.meta.url)
-
-function loadRoom() {
-  if (existsSync(ROOM_FILE)) return JSON.parse(readFileSync(ROOM_FILE, 'utf8'))
-  const fresh = {room: randomBytes(8).toString('hex'), password: randomBytes(16).toString('hex')}
-  writeFileSync(ROOM_FILE, JSON.stringify(fresh) + '\n', {mode: 0o600})
-  return fresh
+// Codes come from the command line, one per phone; without any, the last ones are used.
+const CODES_FILE = new URL('../.codes.json', import.meta.url)
+let typed = process.argv.slice(2)
+if (!typed.length && existsSync(CODES_FILE)) typed = JSON.parse(readFileSync(CODES_FILE, 'utf8'))
+const links = typed.map(parseCode)
+if (!links.length || links.includes(null)) {
+  console.error('Usage: npm start CODE [CODE ...]\n'
+    + 'CODE is shown by the phone page, e.g. K7QF-M2XD-9T4B:\n'
+    + 'https://phryniszak.github.io/phone-inclinometer/')
+  process.exit(2)
 }
+writeFileSync(CODES_FILE, JSON.stringify(links.map(l => l.code)) + '\n', {mode: 0o600})
 
-const {room: roomId, password} = loadRoom()
-const link = `${PAGE}#${roomId}.${password}`
-const qr = qrcode(0, 'L')
-qr.addData(link)
-qr.make()
-console.error(qr.createASCII(1, 2) + '\n' + link + '\n')
+const rooms = links.map(link => {
+  const name = link.room
+  const log = (...text) => console.error(`${name}:`, ...text)
+  const room = joinRoom({appId: APP_ID, password: link.password, rtcPolyfill: RTCPeerConnection,
+    relayConfig: {warnOnRelayFailure: false}}, name)
+  const hello = room.makeAction('hello')
 
-const room = joinRoom({appId: APP_ID, password, rtcPolyfill: RTCPeerConnection}, roomId)
-const samples = room.makeAction('sample')
-const hello = room.makeAction('hello')
+  room.onPeerJoin(({peerId}) => {
+    hello.send({role: 'receiver'}, {target: peerId}).catch(e => log(String(e)))
+  }, {replay: true})
+  const reasons = {
+    'peer-connect-failed': 'found the other side, but there is no direct connection to it. Are phone and PC on the same network?',
+    'decrypt-failed': 'somebody in this room uses another password. Is the code typed correctly?'
+  }
+  room.onError(e => log(reasons[e.code] ?? `${e.code ?? 'error'} ${e.message ?? e}`))
 
-room.onPeerJoin(({peerId}) => {
-  console.error('connected', peerId)
-  hello.send({role: 'receiver'}, {target: peerId}).catch(e => console.error(String(e)))
-}, {replay: true})
-room.onPeerLeave(({peerId}) => console.error('left', peerId))
-room.onError(e => console.error('error', e.code ?? '', e.message ?? e))
-
-let count = 0, last = null, lost = 0
-samples.onMessage(d => {
-  if (last && d.n !== last.n + 1) lost++
-  last = d
-  count++
+  let phone = null, count = 0, last = null, gaps = 0
+  room.makeAction('sample').onMessage((d, {peerId}) => {
+    if (peerId !== phone) { log('phone connected'); phone = peerId; last = null }
+    if (last && d.n !== last.n + 1) gaps++
+    last = d
+    count++
+  })
+  room.onPeerLeave(({peerId}) => { if (peerId === phone) { log('phone left'); phone = last = null } })
+  setInterval(() => {
+    if (last) console.log(`${name} ${rawAngle(last.q).toFixed(2)} deg  ${count} samples/s  gaps ${gaps}`)
+    count = 0
+  }, 1000)
+  log('waiting for the phone')
+  return room
 })
-setInterval(() => {
-  if (last) console.log(`${rawAngle(last.q).toFixed(2)} deg  ${count} samples/s  gaps ${lost}`)
-  count = 0
-}, 1000)
 
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { await room.leave(); process.exit(0) })
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => {
+  await Promise.all(rooms.map(r => r.leave()))
+  process.exit(0)
+})
