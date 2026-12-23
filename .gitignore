@@ -1,0 +1,3 @@
+node_modules/
+.room.json
+*.csv

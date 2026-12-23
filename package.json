@@ -1,0 +1,23 @@
+{
+  "name": "phone-inclinometer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android phone as an inclinometer that streams its angle to a Node.js receiver",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node receiver/receive.js",
+    "test": "node --test",
+    "vendor": "esbuild trystero --bundle --format=esm --minify --legal-comments=eof --outfile=docs/vendor/trystero.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "trystero": "0.27.0",
+    "werift": "0.29.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

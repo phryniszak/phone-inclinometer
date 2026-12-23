@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone inclinometer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif }
+  body { margin: 0; padding: 1rem; background: #111; color: #eee; text-align: center }
+  #angle { font-size: 24vw; font-variant-numeric: tabular-nums; margin: 2rem 0 0 }
+  button { font: inherit; font-size: 1.3rem; padding: .8rem 2rem; margin: 1rem }
+  .row { margin: .6rem 0; color: #bbb }
+  #error { color: #ff8a80 }
+</style>
+<div id="angle">–</div>
+<div class="row" id="info">Press Start</div>
+<button id="start">Start</button>
+<div class="row">Receiver: <span id="link">–</span></div>
+<div class="row" id="error"></div>
+<script type="module" src="js/app.js"></script>
+</html>
