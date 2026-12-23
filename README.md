@@ -10,7 +10,7 @@ Page: https://phryniszak.github.io/phone-inclinometer/
 
 Needs Node.js 22 or newer on the PC and Chrome on Android.
 
-1. Open the page on the phone and press **Start**. It shows a code such as
+1. Open the page on the phone. It starts by itself and shows a code such as
    `K7QF-M2XD-9T4B`.
 2. On the PC:
 

@@ -76,22 +76,37 @@ setInterval(() => {
 }, 100)
 setInterval(() => { if (seq) $('info').textContent = `${mounting === 'side' ? 'upright' : 'lying flat'}, ${count} samples/s`; count = 0 }, 1000)
 
-const keepScreenOn = () => navigator.wakeLock?.request('screen').catch(() => {})
+// Chrome may refuse, e.g. in battery saver mode, or while the page is hidden.
+async function keepScreenOn() {
+  try {
+    await navigator.wakeLock.request('screen')
+    $('screen').textContent = ''
+  } catch {
+    if (!document.hidden) $('screen').textContent = 'Chrome does not keep the screen on (battery saver?). The samples stop when it goes off.'
+  }
+}
 
-$('start').onclick = () => {
-  fail('')
+let running = false
+function start() {
   if (!('RelativeOrientationSensor' in window)) return fail('This browser has no RelativeOrientationSensor. Use Chrome on Android.')
+  fail('')
   const sensor = new RelativeOrientationSensor({frequency: SOURCE.frequency})
   sensor.onreading = () => onReading(sensor)
   sensor.onerror = e => {
     fail(`Sensor: ${e.error.name} ${e.error.message}`)
+    running = false
     $('start').hidden = false
   }
   sensor.start()
+  running = true
   $('start').hidden = true
   keepScreenOn()
 }
+// Starts by itself; the button is only for another try after an error.
+$('start').onclick = start
+start()
+
 // Chrome stops the sensor and drops the wake lock while the page is hidden.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && $('start').hidden) keepScreenOn()
+  if (!document.hidden && running) keepScreenOn()
 })
