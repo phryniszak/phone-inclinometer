@@ -1,13 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CSV_HEADER, Phone, csvRow} from '../receiver/phone.js'
+import {CSV_HEADER, DEFAULTS, Phone, applySettings, csvRow} from '../receiver/phone.js'
 
 const AHEAD = 5000   // the simulated phone's clock, ms ahead of the PC's
 const PC = 1.8e12
-const sample = (n, ms, a = 10) => ({n, t: PC + ms + AHEAD, q: [0, 0, 0, 1], r: a, a})
+// An upright phone turned by `angle`, as in angle.test.js.
+const upright = angle => {
+  const h = angle * Math.PI / 360, c = Math.SQRT1_2
+  return [c * Math.cos(h), -c * Math.sin(h), c * Math.sin(h), c * Math.cos(h)]
+}
+const sample = (n, ms, angle = 10) => ({n, t: PC + ms + AHEAD, v: upright(angle)})
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`)
 
-function phone() {
-  const rows = [], p = new Phone('arm', r => rows.push(r))
+function phone(settings) {
+  const rows = [], p = new Phone('K7QF', settings, r => rows.push(r))
   return {p, rows}
 }
 
@@ -46,9 +52,38 @@ test('the average works across 180 degrees; old samples give no summary', () => 
   p.addClock(PC, PC + AHEAD, PC)
   for (let i = 0; i < 30; i++) p.addSample(sample(i, i * 17, i % 2 ? 179 : -179), PC + i * 17)
   const s = p.summary(PC + 500)
-  assert.ok(Math.abs(Math.abs(s.angle) - 180) < 1e-9)
-  assert.ok(Math.abs(s.noise - 1) < 1e-9)
+  near(Math.abs(s.angle), 180)
+  near(s.noise, 1)
   assert.equal(p.summary(PC + 5000), null)
+})
+
+test('name, direction and set angle are applied here, the raw angle is kept', () => {
+  const {p, rows} = phone({name: 'forearm', sign: -1})
+  assert.throws(() => p.change({known: 90}), /No samples/)
+  p.addClock(PC, PC + AHEAD, PC)
+  p.addSample(sample(0, 0, 30), PC)
+  p.change({known: 90})
+  p.addSample(sample(1, 17, 35), PC + 17)
+  assert.deepEqual(rows.map(r => r.name), ['forearm', 'forearm'])
+  near(rows[0].angle, -30); near(rows[1].angle, 85); near(rows[1].raw, 35)
+})
+
+test('a wrong mounting is noticed', () => {
+  const {p} = phone()
+  p.addClock(PC, PC + AHEAD, PC)
+  p.addSample(sample(0, 0), PC)
+  assert.equal(p.summary(PC).usable, true)
+  p.addSample({...sample(1, 17), v: [0, 0, 0, 1]}, PC + 17)
+  assert.equal(p.summary(PC + 17).usable, false)
+  p.change({mounting: 'face'})
+  p.addSample({...sample(2, 34), v: [0, 0, 0, 1]}, PC + 34)
+  assert.equal(p.summary(PC + 34).usable, true)
+})
+
+test('nonsense settings are ignored', () => {
+  assert.deepEqual(applySettings(DEFAULTS, {mounting: 'up', sign: 0, offset: 'x', name: 5, other: 1}), DEFAULTS)
+  assert.deepEqual(applySettings(DEFAULTS, null), DEFAULTS)
+  assert.equal(applySettings(DEFAULTS, {offset: 270}).offset, -90)
 })
 
 test('CSV rows match the header; awkward names are quoted', () => {

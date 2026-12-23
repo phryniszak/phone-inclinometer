@@ -13,7 +13,10 @@ CODE       shown by the phone page, e.g. K7QF-M2XD-9T4B; one per phone.
 --csv      write every sample to a new file
 --json     print every sample as a line of JSON instead of the summary
 --port     port of the live plot on this PC (default 8770, 0 = no plot)
---no-save  don't remember the codes
+--no-save  don't remember the codes and settings
+
+Name, mounting, direction and "set angle" are set in the live plot page and
+kept on this PC.
 
 Phone page: https://phryniszak.github.io/phone-inclinometer/`
 
@@ -33,9 +36,13 @@ try {
 const options = args.values
 if (options.help) { console.log(USAGE); process.exit(0) }
 
-const CODES_FILE = new URL('../.codes.json', import.meta.url)
-let typed = args.positionals
-if (!typed.length && existsSync(CODES_FILE)) typed = JSON.parse(readFileSync(CODES_FILE, 'utf8'))
+// Remembered on this PC: the codes used last, and what this PC makes of each phone.
+const STORE = new URL('../.phones.json', import.meta.url)
+const store = existsSync(STORE) ? JSON.parse(readFileSync(STORE, 'utf8')) : {last: [], settings: {}}
+const save = () => {
+  if (!options['no-save']) writeFileSync(STORE, JSON.stringify(store, null, 2) + '\n', {mode: 0o600})
+}
+const typed = args.positionals.length ? args.positionals : store.last
 const links = typed.map(parseCode)
 if (!links.length) quit(USAGE)
 if (links.includes(null)) quit(`Not a code: ${typed[links.indexOf(null)]}\n\n${USAGE}`)
@@ -48,18 +55,37 @@ if (options.csv) {
   }
   writeSync(csv, CSV_HEADER)
 }
-if (!options['no-save']) writeFileSync(CODES_FILE, JSON.stringify(links.map(l => l.code)) + '\n', {mode: 0o600})
+store.last = links.map(l => l.code)
+save()
 
 // ---- output ----
 const live = process.stdout.isTTY && !options.json
 const clearLine = () => { if (live) process.stdout.write('\r\x1b[K') }
 const log = text => { clearLine(); console.error(text) }
-const plot = Number(options.port) ? servePlot(Number(options.port), log) : () => {}
+const plot = Number(options.port) ? servePlot(Number(options.port), {log, status, change}) : () => {}
 
-function onRow(row) {
+/** Everything the plot page shows besides the samples. */
+function status() {
+  return phones.map(({phone}) => {
+    const s = phone.summary(Date.now())
+    return {id: phone.id, ...phone.settings, connected: !!s, usable: s?.usable ?? true}
+  })
+}
+
+function change(id, changes) {
+  const {phone, code} = phones.find(p => p.phone.id === id)
+  phone.change(changes)
+  store.settings[code] = phone.settings
+  save()
+  log(`${phone.name}: ${describe(phone.settings)}`)
+}
+
+const describe = s => `${s.mounting} mounting, ${s.sign > 0 ? '' : 'reversed, '}offset ${s.offset.toFixed(2)} deg`
+
+function onRow(row, phone) {
   if (csv !== null) writeSync(csv, csvRow(row))
   if (options.json) console.log(JSON.stringify({...row, time: +row.time.toFixed(4)}))
-  plot(row)
+  plot(phone.id, row)
 }
 
 // ---- phones ----
@@ -69,7 +95,7 @@ const REASONS = {
 }
 
 const phones = links.map(link => {
-  const phone = new Phone(link.room, onRow)
+  const phone = new Phone(link.room, store.settings[link.code], onRow)
   const say = text => log(`${phone.name}: ${text}`)
   const room = joinRoom({appId: APP_ID, password: link.password, rtcPolyfill: RTCPeerConnection,
     relayConfig: {warnOnRelayFailure: false}}, link.room)
@@ -92,14 +118,12 @@ const phones = links.map(link => {
     hello.send({role: 'receiver'}, {target: peerId}).catch(e => say(String(e)))
   }, {replay: true})
 
-  // Only a phone sends its settings: once on connecting, then whenever they change.
-  room.makeAction('settings').onMessage((s, {peerId}) => {
-    phone.name = String(s.name || link.room).slice(0, 40)
-    say(`${s.mounting} mounting, direction ${s.sign > 0 ? '+' : '-'}, offset ${Number(s.offset).toFixed(2)} deg`)
-    if (peer === peerId) return
+  // A phone answers "hello" with a description of what it sends.
+  room.makeAction('source').onMessage((source, {peerId}) => {
+    if (source?.sensor !== 'RelativeOrientationSensor') return say(`sends ${source?.sensor}, which this receiver can't read`)
     peer = peerId
     phone.reconnect()
-    say('connected')
+    say(`connected; ${describe(phone.settings)}`)
     matchClock(peerId)
   })
   room.makeAction('sample').onMessage((sample, {peerId}) => {
@@ -108,14 +132,15 @@ const phones = links.map(link => {
   room.onPeerLeave(({peerId}) => { if (peerId === peer) { peer = null; say('left') } })
   room.onError(e => say(REASONS[e.code] ?? `${e.code ?? 'error'} ${e.message ?? e}`))
   say('waiting for the phone')
-  return {phone, room}
+  return {phone, room, code: link.code}
 })
 
 function summaryLine() {
   return phones.map(({phone}) => {
-    const s = phone.recent.length && phone.summary(Date.now())
+    const s = phone.summary(Date.now())
     return s && `${phone.name} ${s.angle.toFixed(2).padStart(7)} deg  noise ${s.noise.toFixed(2)}  `
       + `${s.rate} samples/s  delay ${s.delay.toFixed(0)} ms  gaps ${phone.gaps}`
+      + (s.usable ? '' : `  WRONG MOUNTING? not ${phone.settings.mounting}`)
   }).filter(Boolean).join('  |  ')
 }
 if (!options.json) setInterval(() => {

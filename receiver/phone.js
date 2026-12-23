@@ -1,18 +1,46 @@
-// What the receiver works out from one phone's messages: PC time, gaps, averages.
+// What the receiver makes of one phone's messages: PC time, gaps, and the joint
+// angle. The phone sends plain sensor values; all interpretation is here.
 // No network and no files here, so that the tests can drive it.
-import {jointAngle, wrap} from '../docs/js/angle.js'
+import {inPlane, jointAngle, meanAngle, offsetFor, rawAngle, wrap} from '../docs/js/angle.js'
 
 const GAP_MS = 100      // longest time between two samples that isn't a gap
 const CLOCK_KEPT = 30   // clock readings considered, about a minute's worth
 
+export const DEFAULTS = {name: '', mounting: 'side', sign: 1, offset: 0}
+
+/** Keep the valid parts of `changes`, whatever their origin. */
+export function applySettings(settings, changes) {
+  const next = {...settings}
+  if (typeof changes?.name === 'string') next.name = changes.name.trim().slice(0, 40)
+  if (['side', 'face'].includes(changes?.mounting)) next.mounting = changes.mounting
+  if ([1, -1].includes(changes?.sign)) next.sign = changes.sign
+  if (Number.isFinite(changes?.offset)) next.offset = wrap(changes.offset)
+  return next
+}
+
 export class Phone {
-  constructor(name, onRow) {
-    this.name = name
+  constructor(id, settings, onRow) {
+    this.id = id
+    this.settings = applySettings(DEFAULTS, settings)
     this.onRow = onRow
     this.gaps = 0
     this.rows = 0
     this.recent = []
     this.reconnect()
+  }
+
+  get name() { return this.settings.name || this.id }
+
+  /** changes: any of name, mounting, sign, offset; or known: the angle right now. */
+  change(changes) {
+    const before = this.settings
+    this.settings = applySettings(before, changes)
+    if (this.settings.mounting !== before.mounting) this.recent = []
+    if (Number.isFinite(changes?.known)) {
+      const half = this.lastHalfSecond()
+      if (!half.length) throw new Error('No samples from the phone at the moment.')
+      this.settings.offset = offsetFor(meanAngle(half.map(s => s.raw)), changes.known, this.settings.sign)
+    }
   }
 
   /** A new connection may be another page load: numbering and clock start afresh. */
@@ -35,7 +63,7 @@ export class Phone {
     for (const [sample, arrived] of this.waiting.splice(0)) this.addSample(sample, arrived)
   }
 
-  /** sample: {n, t, q, r, a} as the phone sends it; arrived: PC time in ms. */
+  /** sample: {n, t, v} as the phone sends it; arrived: PC time in ms. */
   addSample(sample, arrived) {
     if (this.offset === null) { this.waiting.push([sample, arrived]); return }
     const ms = sample.t - this.offset
@@ -45,24 +73,29 @@ export class Phone {
     this.lastMs = ms
     this.lastN = sample.n
     this.rows++
-    const row = {time: ms / 1000, name: this.name, angle: sample.a, raw: sample.r, q: sample.q, gap}
-    this.recent.push({ms, angle: sample.a, arrived, delay: arrived - ms})
+    const raw = rawAngle(sample.v, this.settings.mounting)
+    const row = {time: ms / 1000, name: this.name, angle: jointAngle(raw, this.settings), raw, q: sample.v, gap}
+    this.recent.push({ms, raw, q: sample.v, arrived})
     while (this.recent[0].ms < ms - 1000) this.recent.shift()
-    this.onRow(row)
+    this.onRow(row, this)
+  }
+
+  lastHalfSecond() {
+    return this.recent.filter(s => s.ms > this.lastMs - 500)
   }
 
   /** Mean and noise over the last 0.5 s, rate and delay over the last 1 s. */
   summary(now) {
     const second = this.recent.filter(s => s.arrived > now - 1000)
-    const half = second.filter(s => s.ms > second.at(-1).ms - 500)
-    if (!half.length) return null
-    // Averaged as differences from one sample, so that 179 and -179 give 180.
-    const ref = half[0].angle
-    const d = half.map(s => wrap(s.angle - ref))
-    const mean = d.reduce((a, b) => a + b, 0) / d.length
-    const noise = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / d.length)
-    const delay = second.reduce((a, s) => a + s.delay, 0) / second.length
-    return {angle: jointAngle(ref, {offset: mean}), noise, rate: second.length, delay}
+    if (!second.length) return null
+    const half = this.lastHalfSecond(), mean = meanAngle(half.map(s => s.raw))
+    return {
+      angle: jointAngle(mean, this.settings),
+      noise: Math.sqrt(half.reduce((sum, s) => sum + wrap(s.raw - mean) ** 2, 0) / half.length),
+      rate: second.length,
+      delay: second.reduce((sum, s) => sum + s.arrived - s.ms, 0) / second.length,
+      usable: inPlane(half.at(-1).q, this.settings.mounting) > 0.5
+    }
   }
 }
 

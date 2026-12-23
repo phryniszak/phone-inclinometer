@@ -1,8 +1,9 @@
-// Live plot for a browser on this PC: one page and one stream of samples.
+// Live plot for a browser on this PC: the page, a stream of
+// samples and status, and the settings made there.
 import http from 'node:http'
 import {readFileSync} from 'node:fs'
 
-export function servePlot(port, log) {
+export function servePlot(port, {log, status, change}) {
   const page = readFileSync(new URL('view.html', import.meta.url))
   const viewers = new Set()
   let batch = []
@@ -16,6 +17,19 @@ export function servePlot(port, log) {
     } else if (request.url === '/') {
       response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'})
       response.end(page)
+    } else if (request.url === '/settings' && request.method === 'POST') {
+      // Other web sites can't send this content type here without being asked first.
+      if (request.headers['content-type'] !== 'application/json') return response.writeHead(415).end()
+      let body = ''
+      request.on('data', d => { body += d; if (body.length > 10000) request.destroy() })
+      request.on('end', () => {
+        try {
+          const {id, ...changes} = JSON.parse(body)
+          change(id, changes)
+          sendStatus()
+          response.writeHead(204).end()
+        } catch (e) { response.writeHead(400, {'content-type': 'text/plain; charset=utf-8'}).end(e.message) }
+      })
     } else response.writeHead(404).end()
   })
   server.on('error', e => log(e.code === 'EADDRINUSE'
@@ -23,10 +37,16 @@ export function servePlot(port, log) {
     : `no live plot: ${e.message}`))
   server.listen(port, '127.0.0.1', () => log(`live plot: http://localhost:${port}`))
 
-  setInterval(() => {
+  function sendSamples() {
     if (batch.length) for (const v of viewers) v.write(`data: ${JSON.stringify(batch)}\n\n`)
     batch = []
-  }, 50).unref()
+  }
+  function sendStatus() {
+    sendSamples()   // samples from before a change of settings go out before it
+    for (const v of viewers) v.write(`event: status\ndata: ${JSON.stringify(status())}\n\n`)
+  }
+  setInterval(sendSamples, 50).unref()
+  setInterval(sendStatus, 1000).unref()
 
-  return ({time, name, angle, gap}) => { if (viewers.size) batch.push([name, time, angle, gap ? 1 : 0]) }
+  return (id, {time, angle, gap}) => { if (viewers.size) batch.push([id, time, angle, gap ? 1 : 0]) }
 }

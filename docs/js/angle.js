@@ -1,4 +1,4 @@
-// Angle maths, shared by the phone page and the tests.
+// Angle maths, shared by receiver, phone page and tests.
 // Quaternions are [x, y, z, w], the order the Generic Sensor API uses. They turn
 // phone coordinates into world coordinates (world z is up). Phone axes: x to the
 // right of the screen, y to its top, z out of the screen.
@@ -42,3 +42,9 @@ export const jointAngle = (raw, {sign = 1, offset = 0} = {}) => wrap(sign * raw 
 
 /** Offset that makes the present raw angle read as `known`. */
 export const offsetFor = (raw, known, sign = 1) => wrap(known - sign * raw)
+
+/** Mean of nearby angles; as differences from one, so that 179 and -179 give 180. */
+export function meanAngle(angles) {
+  const ref = angles[0]
+  return wrap(ref + angles.reduce((sum, a) => sum + wrap(a - ref), 0) / angles.length)
+}

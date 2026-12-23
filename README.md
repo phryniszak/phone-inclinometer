@@ -1,8 +1,8 @@
 # phone-inclinometer
 
 An Android phone as an inclinometer: a web page reads the phone's orientation
-sensor and streams the angle to Node.js programs on one or more PCs, which show
-it live and log it to CSV. Meant for measuring the joint angles of a robot arm.
+sensor and streams it to Node.js programs on one or more PCs, which turn it into
+an angle, show it live and log it to CSV. Meant for measuring the joint angles of a robot arm.
 
 Page: https://phryniszak.github.io/phone-inclinometer/
 
@@ -31,11 +31,15 @@ phones. The page also works without a PC, as a plain inclinometer.
 | `--csv FILE` | write every sample to a new file; an existing file is not touched |
 | `--json` | print every sample as a line of JSON, for use by other programs |
 | `--port N` | port of the live plot, on this PC only (default 8770, 0 = no plot) |
-| `--no-save` | don't remember the codes |
+| `--no-save` | don't remember the codes and settings |
 
 With `npm start`, options need an extra `--`: `npm start -- --csv run1.csv`.
 
 ## Mounting and settings
+
+The phone sends the sensor's own values and nothing else. What they mean is
+decided by each receiver, so two receivers may read the same phone differently.
+Press **Settings** in the live plot; the PC keeps them for each phone's code.
 
 - **Side** (default): the phone is upright, flat against the side of the link,
   and turns like a clock hand. 0 degrees = top edge up, positive =
@@ -48,7 +52,10 @@ the link's axis makes no difference.
 
 **Direction** reverses the sign. **Present angle is ... Set** makes the angle
 read as a value you know, e.g. 90 at a reference position. Give each phone a
-**name** when you use more than one. The settings stay on the phone.
+**name** when you use more than one.
+
+The page on the phone shows an angle for its own screen only: Side while it is
+upright, Face while it lies flat, without direction or set angle.
 
 ## CSV columns
 
@@ -60,8 +67,11 @@ One row per sample as the phone measured it, not averaged.
 | `name` | name of the phone, or the first group of its code |
 | `angle` | degrees, with direction and set angle applied, -180 to 180 |
 | `raw` | degrees, without them |
-| `qx, qy, qz, qw` | orientation from the sensor, phone to world, world z up |
+| `qx, qy, qz, qw` | what the phone sent: orientation, phone to world, world z up |
 | `gap` | 1 if samples are missing before this row, or more than 0.1 s passed |
+
+`angle` and `raw` follow from the orientation columns and the settings,
+so a log made with wrong settings can be corrected afterwards.
 
 The receiver keeps asking the phone for its clock and converts its time stamps
 to PC time, so a log can be lined up with others made on the same PC.
@@ -92,13 +102,13 @@ Messages (Trystero actions):
 | Action | Direction | Content |
 |---|---|---|
 | `hello` | receiver to phone | `{role: 'receiver'}`, asks for samples |
-| `settings` | phone to receiver | `{name, mounting, sign, offset}`, first and after every change |
-| `sample` | phone to receiver | `{n, t, q, r, a}`: number, phone time in ms, quaternion, raw angle, angle |
+| `source` | phone to receiver | `{sensor, values, frequency}`, says what the samples are |
+| `sample` | phone to receiver | `{n, t, v}`: number, phone time in ms, sensor values |
 | `clock` | receiver to phone | request; the answer is the phone's time in ms |
 
 ## Development
 
-- `npm test`: angle maths, codes, clock matching, gaps, CSV.
+- `npm test`: angle maths, codes, settings, clock matching, gaps, CSV.
 - `npm run check-link`: two simulated phones and the real receiver over the
   public relays, about 25 s.
 - `npm run vendor`: rebuilds `docs/vendor/trystero.js` after an update of
