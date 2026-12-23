@@ -68,7 +68,7 @@ const plot = Number(options.port) ? servePlot(Number(options.port), {log, status
 function status() {
   return phones.map(({phone}) => {
     const s = phone.summary(Date.now())
-    return {id: phone.id, ...phone.settings, connected: !!s, usable: s?.usable ?? true}
+    return {id: phone.id, ...phone.settings, connected: !!s, hint: s?.hint ?? ''}
   })
 }
 
@@ -143,7 +143,7 @@ function summaryLine() {
     const s = phone.summary(Date.now())
     return s && `${phone.name} ${s.angle.toFixed(2).padStart(7)} deg  noise ${s.noise.toFixed(2)}  `
       + `${s.rate} samples/s  delay ${s.delay.toFixed(0)} ms  gaps ${phone.gaps}`
-      + (s.usable ? '' : `  WRONG MOUNTING? not ${phone.settings.mounting}`)
+      + (s.hint && `  ${s.hint}`)
   }).filter(Boolean).join('  |  ')
 }
 if (!options.json) setInterval(() => {

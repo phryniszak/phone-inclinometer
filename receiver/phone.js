@@ -7,6 +7,12 @@ const GAP_MS = 100      // longest time between two samples that isn't a gap
 const PAUSE_MS = 1000   // after a longer silence the phone may have slept
 const CLOCK_KEPT = 30   // clock readings considered, about a minute's worth
 
+// Shown while the phone's position gives no meaningful angle for its mounting.
+const HINTS = {
+  side: 'Phone lies flat: choose Face in Settings',
+  face: 'Phone stands on its side edge: choose Side in Settings'
+}
+
 export const DEFAULTS = {name: '', mounting: 'side', sign: 1, offset: 0}
 
 /** Keep the valid parts of `changes`, whatever their origin. */
@@ -114,7 +120,7 @@ export class Phone {
       noise: Math.sqrt(half.reduce((sum, s) => sum + wrap(s.raw - mean) ** 2, 0) / half.length),
       rate: second.length,
       delay: second.reduce((sum, s) => sum + s.arrived - s.ms, 0) / second.length,
-      usable: inPlane(half.at(-1).q, this.settings.mounting) > 0.5
+      hint: inPlane(half.at(-1).q, this.settings.mounting) > 0.5 ? '' : HINTS[this.settings.mounting]
     }
   }
 }

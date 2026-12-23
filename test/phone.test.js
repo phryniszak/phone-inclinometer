@@ -98,12 +98,14 @@ test('a wrong mounting is noticed', () => {
   const {p} = phone()
   p.addClock(PC, PC + AHEAD, PC)
   p.addSample(sample(0, 0), PC)
-  assert.equal(p.summary(PC).usable, true)
+  assert.equal(p.summary(PC).hint, '')
   p.addSample({...sample(1, 17), v: [0, 0, 0, 1]}, PC + 17)
-  assert.equal(p.summary(PC + 17).usable, false)
+  assert.match(p.summary(PC + 17).hint, /choose Face/)
   p.change({mounting: 'face'})
   p.addSample({...sample(2, 34), v: [0, 0, 0, 1]}, PC + 34)
-  assert.equal(p.summary(PC + 34).usable, true)
+  assert.equal(p.summary(PC + 34).hint, '')
+  p.addSample({...sample(3, 51), v: [0, Math.SQRT1_2, 0, Math.SQRT1_2]}, PC + 51)
+  assert.match(p.summary(PC + 51).hint, /choose Side/)
 })
 
 test('nonsense settings are ignored', () => {

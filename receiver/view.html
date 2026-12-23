@@ -13,6 +13,7 @@
   #values { display: flex; gap: 2.5rem; flex: 1 }
   .value b { display: block; font-size: 2.4rem; font-weight: 600; font-variant-numeric: tabular-nums }
   .value span::before { content: ''; display: inline-block; width: 1.2em; height: 3px; margin-right: .5em; vertical-align: middle; background: var(--key) }
+  .value strong { display: block; margin-top: .3rem }
   .value span, #state { color: var(--ink2) }
   select, button { font: inherit; padding: .3rem .7rem }
   form { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; padding: .4rem 1.5rem; color: var(--ink2) }
@@ -55,10 +56,10 @@ async function send(id, changes) {
 }
 
 function addPhone(id) {
-  const s = {color: `--s${series.size % 3}`, points: [], value: element('b', '–'), label: element('span')}
+  const s = {color: `--s${series.size % 3}`, points: [], value: element('b', '–'), label: element('span'), hint: element('strong')}
   const box = element('div', '', {className: 'value'})
   box.style.setProperty('--key', `var(${s.color})`)
-  box.append(s.value, s.label)
+  box.append(s.value, s.label, s.hint)
   $('values').append(box)
 
   const form = s.form = element('form')
@@ -102,7 +103,9 @@ source.addEventListener('status', e => {
     // Points from before a change mean something else now.
     if (before && ['mounting', 'sign', 'offset'].some(k => before[k] !== status[k])) s.points = []
     s.status = status
-    s.label.textContent = (status.name || status.id) + (!status.connected ? ' (no signal)' : status.usable ? '' : ` (wrong mounting? not ${status.mounting})`)
+    s.label.textContent = (status.name || status.id) + (status.connected ? '' : ' (no signal)')
+    s.hint.textContent = status.hint && `⚠ ${status.hint}`
+    s.value.style.opacity = status.hint ? 0.35 : 1
     for (const k of ['name', 'mounting', 'sign']) if (document.activeElement !== s.form.elements[k]) s.form.elements[k].value = status[k]
   }
 })
