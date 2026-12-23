@@ -114,5 +114,7 @@ Messages (Trystero actions):
 - `npm test`: angle maths, codes, settings, clock matching, gaps, CSV.
 - `npm run check-link`: two simulated phones and the real receiver over the
   public relays, about 25 s.
+- `npm run stamp`: after any change to the scripts in `docs/`, so that browsers
+  fetch them anew. `npm test` complains if it was forgotten.
 - `npm run vendor`: rebuilds `docs/vendor/trystero.js` after an update of
   `trystero`, so that page and receiver run the same version.

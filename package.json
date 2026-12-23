@@ -11,7 +11,8 @@
     "start": "node receiver/receive.js",
     "test": "node --test",
     "check-link": "node tools/link-check.js",
-    "vendor": "esbuild trystero --bundle --format=esm --minify --legal-comments=eof --outfile=docs/vendor/trystero.js"
+    "stamp": "node tools/stamp.js",
+    "vendor": "esbuild trystero --bundle --format=esm --minify --legal-comments=eof --outfile=docs/vendor/trystero.js && npm run stamp"
   },
   "dependencies": {
     "trystero": "0.27.0",
