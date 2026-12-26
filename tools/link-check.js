@@ -1,6 +1,7 @@
 // Two simulated phones and the real receiver, over the public relays (about 25 s,
 // needs internet). Each phone is a process of its own, as rooms joined by one
-// process share an identity: npm run check-link
+// process share an identity. The first phone also has a second page open that
+// sends nothing, like a tab left in Chrome: npm run check-link
 import {spawn} from 'node:child_process'
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -16,7 +17,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 // The angle is a function of true time, so that the log can be checked against it.
 const angleAt = seconds => 60 + 20 * Math.sin(seconds)
 
-function simulatePhone(code, ahead) {
+function simulatePhone(code, ahead, silent) {
   const {room: id, password} = parseCode(code)
   const now = () => Date.now() + ahead
   const room = joinRoom({appId: APP_ID, password, identity: 'none', rtcPolyfill: RTCPeerConnection,
@@ -25,6 +26,7 @@ function simulatePhone(code, ahead) {
   room.makeAction('clock', {kind: 'request'}).onRequest(now)
   room.makeAction('hello').onMessage((_, {peerId}) => {
     source.send({format: 2, sensor: 'RelativeOrientationSensor'}, {target: peerId})
+    if (silent) return
     let n = 0
     setInterval(() => {
       const h = angleAt(Date.now() / 1000) * Math.PI / 360, c = Math.SQRT1_2   // upright phone
@@ -34,7 +36,7 @@ function simulatePhone(code, ahead) {
   })
 }
 
-if (process.argv[2] === 'phone') simulatePhone(process.argv[3], Number(process.argv[4]))
+if (process.argv[2] === 'phone') simulatePhone(process.argv[3], Number(process.argv[4]), process.argv[5] === 'silent')
 else await check()
 
 async function check() {
@@ -44,6 +46,7 @@ async function check() {
   for (const p of phones) { p.code = newCode(); start(p) }
   const receiver = spawn(process.execPath, [new URL('../receiver/receive.js', import.meta.url).pathname,
     ...phones.map(p => p.code), '--csv', file, '--no-save', '--port', '0'], {stdio: 'inherit'})
+  const tab = spawn(process.execPath, [import.meta.filename, 'phone', phones[0].code, 0, 'silent'], {stdio: 'inherit'})
   const ended = new Promise(r => receiver.on('exit', r))
 
   await wait(9000)
@@ -54,6 +57,7 @@ async function check() {
   receiver.kill('SIGINT')
   await ended
   for (const p of phones) p.process.kill()
+  tab.kill()
 
   const rows = readFileSync(file, 'utf8').trim().split('\n').slice(1).map(l => l.split(','))
   rmSync(folder, {recursive: true})

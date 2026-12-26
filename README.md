@@ -35,6 +35,13 @@ phones. The page also works without a PC, as a plain inclinometer.
 
 With `npm start`, options need an extra `--`: `npm start -- --csv run1.csv`.
 
+### Install as an app
+
+**Install app** at the bottom of the page puts it on the phone's home screen,
+where it opens without Chrome's address bar. If the button isn't there, use
+Chrome's menu: **Add to home screen**, then **Install**. The app is the same
+page: it keeps the code, updates itself and still needs internet to start.
+
 ## Mounting and settings
 
 The phone sends the sensor's own values and nothing else. What they mean is
@@ -116,6 +123,8 @@ Messages (Trystero actions):
 - `npm test`: angle maths, codes, settings, clock matching, gaps, CSV.
 - `npm run check-link`: two simulated phones and the real receiver over the
   public relays, about 25 s.
+- `docs/icon.svg` is the icon; the two PNG files are the same picture at 192
+  and 512 pixels, for `docs/manifest.webmanifest`.
 - `npm run stamp`: after any change to the scripts in `docs/`, so that browsers
   fetch them anew. `npm test` complains if it was forgotten.
 - `npm run vendor`: rebuilds `docs/vendor/trystero.js` after an update of

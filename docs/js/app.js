@@ -50,6 +50,18 @@ $('renew').onclick = async () => {
   location.reload()
 }
 
+// ---- install as an app ----
+// Chrome sends this event only while the page can be installed and isn't yet.
+// It is good for one question; if refused, Chrome sends another one later.
+let installer = null
+const offerInstall = event => { installer = event; $('install').hidden = !event }
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); offerInstall(event) })
+window.addEventListener('appinstalled', () => offerInstall(null))
+$('install').onclick = () => {
+  installer.prompt().catch(e => fail(`Install: ${e.message}`))
+  offerInstall(null)
+}
+
 // ---- sensor ----
 let seq = 0, count = 0
 let recent = []   // samples of the last 0.5 s, for the display

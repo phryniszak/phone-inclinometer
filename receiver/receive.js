@@ -101,14 +101,26 @@ const phones = links.map(link => {
     relayConfig: {warnOnRelayFailure: false}}, link.room)
   const hello = room.makeAction('hello')
   const clock = room.makeAction('clock', {kind: 'request'})
-  let peer = null
+  // One code can have several pages open, e.g. the installed app and a forgotten
+  // tab in Chrome. Only the visible one sends samples; `peer` is the one in use.
+  const pages = new Set()
+  let peer = null, heard = 0, turn = 0
 
-  async function matchClock(target) {
-    for (let i = 0; peer === target; i++) {
+  function use(peerId) {
+    peer = peerId
+    heard = 0
+    phone.reconnect()
+    say(`connected; ${describe(phone.settings)}`)
+    matchClock(peerId, ++turn)
+  }
+
+  async function matchClock(target, own) {
+    const current = () => peer === target && turn === own
+    for (let i = 0; current(); i++) {
       const asked = Date.now()
       try {
         const phoneTime = await clock.request(null, {target, timeoutMs: 2000})
-        if (peer === target) phone.addClock(asked, phoneTime, Date.now())
+        if (current()) phone.addClock(asked, phoneTime, Date.now())
       } catch { /* the phone is busy or gone; try again */ }
       // Every 2 s; at once when samples are waiting for it.
       const pause = i < 10 ? 50 : 2000
@@ -124,15 +136,22 @@ const phones = links.map(link => {
   room.makeAction('source').onMessage((source, {peerId}) => {
     if (source?.sensor !== 'RelativeOrientationSensor') return say(`sends ${source?.sensor}, which this receiver can't read`)
     if (source.format !== 2) return say('the page on the phone is out of date. Reload it.')
-    peer = peerId
-    phone.reconnect()
-    say(`connected; ${describe(phone.settings)}`)
-    matchClock(peerId)
+    pages.add(peerId)
+    use(peerId)
   })
   room.makeAction('sample').onMessage((sample, {peerId}) => {
-    if (peerId === peer) phone.addSample(sample, Date.now())
+    if (!pages.has(peerId)) return
+    if (peerId !== peer) {
+      if (Date.now() - heard < 1000) return
+      use(peerId)
+    }
+    heard = Date.now()
+    phone.addSample(sample, heard)
   })
-  room.onPeerLeave(({peerId}) => { if (peerId === peer) { peer = null; say('left') } })
+  room.onPeerLeave(({peerId}) => {
+    pages.delete(peerId)
+    if (peerId === peer) { peer = null; heard = 0; say('left') }
+  })
   room.onError(e => say(REASONS[e.code] ?? `${e.code ?? 'error'} ${e.message ?? e}`))
   say('waiting for the phone')
   return {phone, room, code: link.code}
