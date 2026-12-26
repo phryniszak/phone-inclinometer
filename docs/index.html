@@ -17,7 +17,7 @@
   #start { font-size: 1.3rem; padding: .8rem 2.5rem; margin: 1rem; background: #257de0; border-color: #257de0; color: #fff }
   #code { font: 600 min(7vw, 2.5rem) ui-monospace, monospace; user-select: all }
   .row { margin: .6rem 0; color: #bbb }
-  #error { color: #ff8a80; min-height: 1.3em; margin: .6rem 0 }
+  .error { color: #ff8a80; margin: .6rem 0 }
   #renew, #install { margin-top: 1.5rem }
 </style>
 <div id="angles">
@@ -29,12 +29,13 @@
 <div class="row">Code for the PC</div>
 <div id="code"></div>
 <div class="row" id="link"></div>
+<div class="error" id="link-error"></div>
 <div class="row" id="screen"></div>
-<div id="error"></div>
+<div class="error" id="error"></div>
 <button id="install" hidden>Install app</button>
 <button id="renew">New code</button>
 <!-- scripts -->
 <script type="importmap">{"imports":{"./js/angle.js":"./js/angle.js?v=cbbc3e62d7","./js/code.js":"./js/code.js?v=435e3241ea","./vendor/trystero.js":"./vendor/trystero.js?v=b37755dd06"}}</script>
-<script type="module" src="./js/app.js?v=1b862dcee8"></script>
+<script type="module" src="./js/app.js?v=7a7a2b310d"></script>
 <!-- end -->
 </html>

@@ -17,6 +17,7 @@ if (!link) link = parseCode(localStorage.code = newCode())
 $('code').textContent = link.code
 
 const receivers = new Set()
+const linkFail = text => { $('link-error').textContent = text }
 const showLink = () => {
   $('link').textContent = receivers.size === 0 ? 'no receiver connected'
     : receivers.size === 1 ? '1 receiver connected' : `${receivers.size} receivers connected`
@@ -32,16 +33,18 @@ room.makeAction('clock', {kind: 'request'}).onRequest(now)
 room.makeAction('hello').onMessage((data, {peerId}) => {
   if (data?.role !== 'receiver') return
   receivers.add(peerId)
-  source.send(SOURCE, {target: peerId}).catch(e => fail(String(e)))
-  fail('')
+  source.send(SOURCE, {target: peerId}).catch(e => linkFail(String(e)))
+  linkFail('')
   showLink()
 })
-room.onPeerLeave(({peerId}) => { receivers.delete(peerId); showLink() })
+room.onPeerLeave(({peerId}) => { receivers.delete(peerId); linkFail(''); showLink() })
 const reasons = {
-  'peer-connect-failed': 'A receiver was found, but there is no direct connection to it. Are phone and PC on the same Wi-Fi?',
+  'peer-connect-failed': 'Found a receiver, or another page with this code, but no direct connection to it. Are phone and PC on the same Wi-Fi?',
   'decrypt-failed': 'A receiver tried to connect with a wrong code.'
 }
-room.onError(e => fail(reasons[e.code] ?? `Connection: ${e.code ?? ''} ${e.message ?? e}`))
+// Not while a receiver is connected: then it is about an attempt that no longer
+// matters, or about another receiver, which reports it on its own PC.
+room.onError(e => { if (!receivers.size) linkFail(reasons[e.code] ?? `Connection: ${e.code ?? ''} ${e.message ?? e}`) })
 
 $('renew').onclick = async () => {
   if (!confirm('Make a new code? Receivers using the present one lose the connection.')) return
@@ -75,7 +78,7 @@ function onReading(sensor) {
   // Two times: the sensor's stamp and this page's clock. On Android they are
   // different clocks, only the sensor's runs on while the phone sleeps.
   const sample = {n: seq++, t, s: now(), v}
-  if (receivers.size) samples.send(sample, {target: [...receivers]}).catch(e => fail(String(e)))
+  if (receivers.size) samples.send(sample, {target: [...receivers]}).catch(e => linkFail(String(e)))
 }
 
 // The display is for this screen only.
